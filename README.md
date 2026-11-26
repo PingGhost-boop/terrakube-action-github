@@ -144,7 +144,7 @@ The action runs on Node 24 and includes its dependencies. Git is needed for chan
 | `TERRAKUBE_COMMIT`           | Full commit SHA to execute and verify                                   | PR head SHA or event SHA                           |
 | `TERRAKUBE_VARIABLE_NAMES`   | Names to forward from `TF_VAR_<name>`, one per line                     |                                                    |
 | `CREATE_WORKSPACE`           | Allow creating missing workspaces                                       | `false`                                            |
-| `TERRAKUBE_SSH_KEY_NAME`     | Existing SSH key for workspace creation and SSH repository matching     |                                                    |
+| `TERRAKUBE_SSH_KEY_NAME`     | Existing SSH key for workspace creation or conversion to SSH            |                                                    |
 | `TIMEOUT_SECONDS`            | Execution deadline per job, from submission through polling; 1–86400    | `3600`                                             |
 | `REQUEST_TIMEOUT_SECONDS`    | Request deadline, including response body; 1–300                        | `30`                                               |
 | `POLL_INTERVAL_SECONDS`      | Delay between status reads; 1–300                                       | `5`                                                |
@@ -219,7 +219,7 @@ Without explicit roots, the action discovers `terrakube.json` files. On PRs and 
 
 New branches and manual events select all discovered roots. Shared-module changes outside a root do not select that root; use explicit roots for those workflows.
 
-Repository and root settings on existing workspaces must match the workflow. SSH and HTTPS URLs for the same repository are accepted. The action does not rewrite workspace settings. Roots execute sequentially, retain separate results, and fail the action if any run fails.
+Repository and root settings on existing workspaces must match the workflow. SSH and HTTPS URLs for the same repository are accepted. When `TERRAKUBE_SSH_KEY_NAME` is set, `run` and `plan` convert matching HTTP(S) workspace sources to `git@HOST:OWNER/REPO.git` and attach the named Terrakube SSH key before submitting the job. This updates the workspace and requires permission to manage workspaces. Roots execute sequentially, retain separate results, and fail the action if any run fails.
 
 To create missing workspaces, set `CREATE_WORKSPACE: 'true'` and supply configuration in each root. New workspaces track the repository's default branch, falling back to the PR base branch or `main`. Set `TERRAKUBE_WORKSPACE_BRANCH` to choose another durable default. `TERRAKUBE_BRANCH` only selects the branch for the current job; existing workspace defaults are unchanged.
 

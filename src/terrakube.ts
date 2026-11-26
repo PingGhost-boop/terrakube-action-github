@@ -253,6 +253,26 @@ export class TerrakubeClient {
     return resource(result.data)
   }
 
+  async updateWorkspaceSsh(
+    organizationId: string,
+    workspaceId: string,
+    sshId: string
+  ): Promise<Resource> {
+    await this.request(
+      'PATCH',
+      `${this.orgRoute(organizationId)}/workspace/${encodeURIComponent(workspaceId)}`,
+      {
+        data: {
+          type: 'workspace',
+          id: workspaceId,
+          attributes: {source: this.config.repository},
+          relationships: {ssh: {data: {type: 'ssh', id: sshId}}}
+        }
+      }
+    )
+    return this.workspace(organizationId, workspaceId)
+  }
+
   async checkJobVariables(deadline?: number): Promise<void> {
     if (!Object.keys(this.config.variables).length || this.variablesSupported)
       return

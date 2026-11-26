@@ -44,7 +44,7 @@ inputs:
     description: Allow creating missing workspaces from terrakube.json
     default: 'false'
   TERRAKUBE_SSH_KEY_NAME:
-    description: Existing Terrakube SSH key name for workspace creation and SSH repository matching
+    description: Existing Terrakube SSH key to use when creating a workspace or converting its HTTP(S) source to SSH
   TIMEOUT_SECONDS:
     description: Maximum elapsed execution time per job, including polling retries
     default: '3600'

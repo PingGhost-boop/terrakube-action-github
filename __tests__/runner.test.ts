@@ -93,12 +93,41 @@ function fakeClient() {
     createWorkspace: async () => {
       throw new Error('unexpected creation')
     },
+    updateWorkspaceSsh: async (
+      _org: string,
+      _id: string,
+      _sshId: string
+    ): Promise<Resource> => {
+      throw new Error('unexpected workspace update')
+    },
     createJob: async (_org: string, id: string): Promise<string> =>
       id === 'one' ? 'job-1' : 'job-2',
     job: async (_org: string, id: string) =>
       job(id === 'job-1' ? 'failed' : 'completed')
   }
 }
+test('an explicit SSH key converts a matching HTTPS workspace before submission', async () => {
+  const client = fakeClient()
+  const repository = 'git@github.com:example/repo.git'
+  let updated = false
+  client.updateWorkspaceSsh = async (org, id, sshId) => {
+    assert.deepEqual([org, id, sshId], ['organization', 'one', 'ssh'])
+    updated = true
+    return item('workspace', id, {source: repository, folder: 'infra'})
+  }
+  client.createJob = async () => {
+    assert.ok(updated)
+    return 'job-2'
+  }
+  const [result] = await runJobs(
+    config({repository, sshKey: 'repo-key'}),
+    targets.slice(0, 1),
+    client,
+    () => {},
+    async () => {}
+  )
+  assert.equal(result?.status, 'completed', result?.error)
+})
 test('multiple roots retain failure, success and every ID; outputs arrive before polling', async () => {
   const client = fakeClient()
   let updates: string[] = []

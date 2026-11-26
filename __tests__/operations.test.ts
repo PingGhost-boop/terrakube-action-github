@@ -56,6 +56,9 @@ function setup(templateTcl = tcl) {
               folder: 'infra'
             }),
     orgRoute: () => '/api/v1/organization/org',
+    updateWorkspaceSsh: async () => {
+      throw new Error('unexpected workspace update')
+    },
     workspace: async () =>
       item('workspace', 'workspace', {
         name: 'example',

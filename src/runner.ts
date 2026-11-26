@@ -96,6 +96,7 @@ type Client = Pick<
   | 'orgRoute'
   | 'workspace'
   | 'createWorkspace'
+  | 'updateWorkspaceSsh'
   | 'createJob'
   | 'job'
   | 'checkJobVariables'
@@ -143,21 +144,26 @@ export async function runJobs(
       let workspace = target.id
         ? await client.workspace(organization.id, target.id)
         : await client.find(`${route}/workspace`, 'workspace', target.name)
+      if (workspace) validateWorkspace(workspace, target, config.repository)
+      const useSsh =
+        config.sshKey &&
+        (!workspace ||
+          /^https?:\/\//i.test(String(workspace.attributes.source).trim()))
+      if (!workspace && !config.createWorkspace)
+        throw new Error(
+          `Workspace ${target.name} not found; CREATE_WORKSPACE is disabled`
+        )
+      let sshId: string | undefined
+      if (useSsh) {
+        const ssh = await client.find(`${route}/ssh`, 'ssh', config.sshKey)
+        if (!ssh) throw new Error(`SSH key not found: ${config.sshKey}`)
+        sshId = ssh.id
+      }
       if (!workspace) {
-        if (!config.createWorkspace)
-          throw new Error(
-            `Workspace ${target.name} not found; CREATE_WORKSPACE is disabled`
-          )
         if (!target.version?.trim())
           throw new Error(
             `Workspace creation requires a terraform version in ${target.root}/terrakube.json`
           )
-        let sshId: string | undefined
-        if (config.sshKey) {
-          const ssh = await client.find(`${route}/ssh`, 'ssh', config.sshKey)
-          if (!ssh) throw new Error(`SSH key not found: ${config.sshKey}`)
-          sshId = ssh.id
-        }
         workspace = await client.createWorkspace(
           organization.id,
           target.name,
@@ -166,6 +172,14 @@ export async function runJobs(
           target.iacType,
           sshId
         )
+      } else if (sshId) {
+        workspace = await client.updateWorkspaceSsh(
+          organization.id,
+          workspace.id,
+          sshId
+        )
+        if (workspace.attributes.source !== config.repository)
+          throw new Error('Terrakube did not persist the SSH repository URL')
       }
       validateWorkspace(workspace, target, config.repository)
       result.workspaceId = workspace.id
