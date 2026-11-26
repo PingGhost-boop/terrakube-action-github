@@ -42,6 +42,30 @@ test('summary is the default; explicit COMMENT_MODE overrides legacy SHOW_OUTPUT
   inputs({SHOW_OUTPUT: 'false'})
   assert.equal(getActionInput().comment, 'off')
 })
+
+test('repository host input overrides the environment and supports SSH ports', t => {
+  const previous = process.env.TERRAKUBE_REPO_HOST
+  t.after(() => {
+    if (previous === undefined) delete process.env.TERRAKUBE_REPO_HOST
+    else process.env.TERRAKUBE_REPO_HOST = previous
+  })
+  process.env.TERRAKUBE_REPO_HOST = 'git.internal'
+  inputs()
+  assert.equal(
+    getActionInput().repository,
+    'ssh://git@git.internal/example/repo.git'
+  )
+  inputs({
+    TERRAKUBE_SSH_KEY_NAME: 'deploy',
+    TERRAKUBE_REPO_HOST: 'ssh.internal:2222'
+  })
+  assert.equal(
+    getActionInput().repository,
+    'ssh://git@ssh.internal:2222/example/repo.git'
+  )
+  inputs({TERRAKUBE_REPO_HOST: 'git.internal/other'})
+  assert.throws(getActionInput, /TERRAKUBE_REPO_HOST must be a hostname/)
+})
 test('rejects invalid limits, ambiguous targets, non-SHA revisions and insecure endpoints', () => {
   const invalid: Record<string, string>[] = [
     {TIMEOUT_SECONDS: '0'},

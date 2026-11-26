@@ -155,6 +155,25 @@ export function getActionInput(): Config {
     )
   const sshKey = core.getInput('TERRAKUBE_SSH_KEY_NAME')
   const server = new URL(github.context.serverUrl)
+  const repoHost =
+    core.getInput('TERRAKUBE_REPO_HOST') ||
+    process.env.TERRAKUBE_REPO_HOST?.trim()
+  const repoPath = `${github.context.repo.owner}/${github.context.repo.repo}.git`
+  let repository = sshKey
+    ? `git@${server.hostname}:${repoPath}`
+    : `${server.origin}/${repoPath}`
+  if (repoHost) {
+    const host = /^(?:\[[\da-f:.]+\]|[^\s:/\\@?#%\[\]]+)(?::(\d+))?$/i.exec(
+      repoHost
+    )
+    const url = host && URL.parse(`${server.protocol}//${repoHost}`)
+    if (!host || !url?.hostname)
+      throw new Error(
+        'TERRAKUBE_REPO_HOST must be a hostname with an optional port'
+      )
+    const port = host[1] ? `:${host[1]}` : ''
+    repository = `ssh://git@${url.hostname}${port}/${repoPath}`
+  }
   return {
     operation,
     jobId,
@@ -179,9 +198,7 @@ export function getActionInput(): Config {
       github.context.payload.pull_request?.base?.ref ||
       'main',
     commit: commit.toLowerCase(),
-    repository: sshKey
-      ? `git@${server.hostname}:${github.context.repo.owner}/${github.context.repo.repo}.git`
-      : `${server.origin}/${github.context.repo.owner}/${github.context.repo.repo}.git`,
+    repository,
     roots,
     workspace,
     workspaceId,

@@ -45,6 +45,8 @@ inputs:
     default: 'false'
   TERRAKUBE_SSH_KEY_NAME:
     description: Existing Terrakube SSH key to use when creating a workspace or converting its HTTP(S) source to SSH
+  TERRAKUBE_REPO_HOST:
+    description: SSH hostname and optional port that Terrakube uses to clone the workflow repository
   TIMEOUT_SECONDS:
     description: Maximum elapsed execution time per job, including polling retries
     default: '3600'

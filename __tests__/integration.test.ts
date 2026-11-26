@@ -38,6 +38,7 @@ async function execute(
     apiError?: boolean
     variables?: Record<string, string>
     variableSupport?: boolean
+    repoHost?: string
   } = {}
 ) {
   const directory = await mkdtemp(path.join(tmpdir(), 'terrakube-http-'))
@@ -99,18 +100,33 @@ async function execute(
           return
         }
         if (url.pathname.endsWith('/workspace')) {
+          if (options.repoHost && request.method === 'POST') {
+            const chunks = []
+            for await (const chunk of request) chunks.push(chunk)
+            const {attributes} = JSON.parse(
+              Buffer.concat(chunks).toString()
+            ).data
+            assert.equal(
+              attributes.source,
+              `ssh://git@${options.repoHost}/example/repo.git`
+            )
+            send({data: item('workspace', attributes.name, attributes)})
+            return
+          }
           const name = url.searchParams
             .get('filter[workspace]')
             ?.match(/^name=='(.*)'$/)?.[1]
           assert.ok(name && roots.includes(name))
           send({
-            data: [
-              item('workspace', name, {
-                name,
-                folder: name,
-                source: 'https://github.com/example/repo.git'
-              })
-            ]
+            data: options.repoHost
+              ? []
+              : [
+                  item('workspace', name, {
+                    name,
+                    folder: name,
+                    source: 'https://github.com/example/repo.git'
+                  })
+                ]
           })
           return
         }
@@ -162,7 +178,14 @@ async function execute(
       path.join(directory, 'dist'),
       {recursive: true}
     )
-    for (const root of roots) await mkdir(path.join(directory, root))
+    for (const root of roots) {
+      await mkdir(path.join(directory, root))
+      if (options.repoHost)
+        await writeFile(
+          path.join(directory, root, 'terrakube.json'),
+          JSON.stringify({terraform: '1.9.0'})
+        )
+    }
     const outputs = path.join(directory, 'outputs')
     const summary = path.join(directory, 'summary')
     await writeFile(outputs, '')
@@ -174,6 +197,7 @@ async function execute(
       GITHUB_WORKSPACE: directory,
       GITHUB_REPOSITORY: 'example/repo',
       GITHUB_SERVER_URL: 'https://github.com',
+      TERRAKUBE_REPO_HOST: options.repoHost || '',
       GITHUB_EVENT_NAME: 'workflow_dispatch',
       GITHUB_EVENT_PATH: '',
       GITHUB_OUTPUT: outputs,
@@ -188,6 +212,7 @@ async function execute(
       INPUT_TERRAKUBE_AUTH: options.oidc ? 'oidc' : 'token',
       INPUT_TERRAKUBE_OIDC_AUDIENCE: options.oidc ? 'api://terrakube' : '',
       INPUT_TERRAKUBE_ROOT: roots.join('\n'),
+      INPUT_CREATE_WORKSPACE: options.repoHost ? 'true' : 'false',
       INPUT_TERRAKUBE_WORKSPACE: options.variables ? roots[0] : '',
       INPUT_TERRAKUBE_VARIABLE_NAMES: Object.keys(options.variables || {}).join(
         '\n'
@@ -237,6 +262,12 @@ async function execute(
     await rm(directory, {recursive: true, force: true})
   }
 }
+
+test('standalone action sends the configured repository host to the workspace API', async () => {
+  const result = await execute({repoHost: 'git.internal'})
+  assert.equal(result.code, 0, result.stdout)
+  assert.equal(result.submissions, 1)
+})
 
 for (const status of [
   'completed',

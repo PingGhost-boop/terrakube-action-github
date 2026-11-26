@@ -223,6 +223,15 @@ Repository and root settings on existing workspaces must match the workflow. SSH
 
 To create missing workspaces, set `CREATE_WORKSPACE: 'true'` and supply configuration in each root. New workspaces track the repository's default branch, falling back to the PR base branch or `main`. Set `TERRAKUBE_WORKSPACE_BRANCH` to choose another durable default. `TERRAKUBE_BRANCH` only selects the branch for the current job; existing workspace defaults are unchanged.
 
+To specify an SSH clone host, set `TERRAKUBE_REPO_HOST` to a hostname with an
+optional port. For example, `git.internal` produces
+`ssh://git@git.internal/my-org/my-repo.git` for `my-org/my-repo`. To use a GitHub
+Actions repository variable, set `TERRAKUBE_REPO_HOST: ${{ vars.TERRAKUBE_REPO_HOST }}`
+under the action step's `env` or `with`. The `with` input takes precedence.
+Terrakube receives the resulting repository URL when the action creates a
+workspace or converts its source to SSH. Existing workspaces must use the
+configured repository host.
+
 Example `terrakube.json`:
 
 ```json
