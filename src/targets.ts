@@ -3,6 +3,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {readFile, realpath} from 'node:fs/promises'
 import path from 'node:path'
+import {domainToASCII} from 'node:url'
 import * as github from '@actions/github'
 import {Config} from './userInput'
 import {Resource} from './terrakube'
@@ -148,15 +149,24 @@ export async function discoverTargets(config: Config): Promise<Target[]> {
   return targets
 }
 
-function repositoryIdentity(value: string): string {
-  // Match Terrakube's repository normalization across SSH/HTTPS URLs and case.
-  return value
-    .replace(/^git@([^:]+):/i, '$1/')
-    .replace(/^https?:\/\//i, '')
-    .replace(/^ssh:\/\/git@/i, '')
+function repositoryIdentity(value: string): string | undefined {
+  const cloneUrl = value
+    .trim()
+    .replace(/^git@(\[[^\]]+\]|[^:/]+):/i, 'ssh://git@$1/')
+  const url = URL.parse(cloneUrl)
+  if (!url || !['http:', 'https:', 'ssh:'].includes(url.protocol))
+    return undefined
+  const hostname = domainToASCII(url.hostname).replace(/\.$/, '')
+  if (!hostname) return undefined
+  // HTTP(S) URLs already omit their default port. SSH URLs retain it.
+  const port = url.protocol === 'ssh:' && url.port === '22' ? '' : url.port
+  const repositoryPath = url.pathname
     .replace(/\.git\/?$/i, '')
     .replace(/\/$/, '')
     .toLowerCase()
+  return repositoryPath
+    ? `${hostname}${port ? `:${port}` : ''}${repositoryPath}`
+    : undefined
 }
 
 export function validateWorkspace(
@@ -165,9 +175,11 @@ export function validateWorkspace(
   repository: string
 ): void {
   const {source, folder} = workspace.attributes
+  const workflowRepository = repositoryIdentity(repository)
   if (
+    !workflowRepository ||
     typeof source !== 'string' ||
-    repositoryIdentity(source) !== repositoryIdentity(repository)
+    repositoryIdentity(source) !== workflowRepository
   )
     throw new Error(
       `Workspace ${target.name} repository does not match the workflow repository`

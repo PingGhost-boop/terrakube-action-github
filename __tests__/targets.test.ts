@@ -229,27 +229,30 @@ test('push discovery uses actual Git history and fails clearly when history is m
 
 test('workspace repository identity matches case and clone protocols but still rejects other hosts and repositories', () => {
   const target = {name: 'example', root: 'infra', iacType: 'terraform' as const}
+  const workflowRepository = 'https://GITHUB.COM.:443/terrakube-io/infra.git'
   for (const source of [
     'git@GITHUB.COM:Terrakube-IO/Infra.git',
     'SSH://git@GITHUB.COM/Terrakube-IO/Infra.GIT/',
+    ' ssh://git@GITHUB.COM.:22/Terrakube-IO/Infra.git ',
     'HTTPS://GITHUB.COM/Terrakube-IO/Infra.git'
   ]) {
     validateWorkspace(
       item('workspace', 'ws', {source, folder: 'infra'}),
       target,
-      'https://github.com/terrakube-io/infra.git'
+      workflowRepository
     )
   }
   for (const source of [
     'https://other.example/terrakube-io/infra.git',
-    'https://github.com/terrakube-io/other.git'
+    'https://github.com/terrakube-io/other.git',
+    'https://github.com:8443/terrakube-io/infra.git'
   ]) {
     assert.throws(
       () =>
         validateWorkspace(
           item('workspace', 'ws', {source, folder: 'infra'}),
           target,
-          'https://github.com/terrakube-io/infra.git'
+          workflowRepository
         ),
       /repository does not match/
     )
